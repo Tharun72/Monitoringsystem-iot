@@ -87,8 +87,8 @@ export const LiveMonitoringPage: React.FC = () => {
 
   const status = reading?.effective_status ?? 'OFFLINE';
   const isDegraded = status === 'OFFLINE' || status === 'STALE' || status === 'SENSOR_FAULT';
-  const watchCm = config?.watch_cm ?? 12.0;
-  const criticalCm = config?.critical_cm ?? 5.0;
+  const watchCm = config?.watch_cm;
+  const criticalCm = config?.critical_cm;
   const visibleConsoleLines = serialLines.filter(
     (l) => new Date(l.timestamp).getTime() >= consoleClearedAt,
   );
@@ -173,8 +173,12 @@ export const LiveMonitoringPage: React.FC = () => {
                       fontSize: '12px',
                     }}
                   />
-                  <ReferenceLine y={watchCm} stroke="#F59E0B" strokeDasharray="4 4" />
-                  <ReferenceLine y={criticalCm} stroke="#EF4444" strokeDasharray="4 4" />
+                  {watchCm !== undefined && (
+                    <ReferenceLine y={watchCm} stroke="#F59E0B" strokeDasharray="4 4" />
+                  )}
+                  {criticalCm !== undefined && (
+                    <ReferenceLine y={criticalCm} stroke="#EF4444" strokeDasharray="4 4" />
+                  )}
                   <Line
                     type="monotone"
                     dataKey="distance_cm"
@@ -221,7 +225,7 @@ export const LiveMonitoringPage: React.FC = () => {
                         {formatLocalTime(row.timestamp)}
                       </td>
                       <td className="py-1.5 pr-3 font-mono text-[#E6EDF7]">
-                        {row.distance_cm !== null ? `${row.distance_cm.toFixed(1)} cm` : 'null'}
+                        {row.distance_cm !== null ? `${row.distance_cm.toFixed(1)} cm` : '—'}
                       </td>
                       <td className="py-1.5 pr-3">
                         <StatusBadge status={row.level} size="sm" />

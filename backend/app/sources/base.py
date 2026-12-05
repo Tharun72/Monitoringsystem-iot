@@ -55,11 +55,6 @@ class DataSource(ABC):
     def stop(self) -> None:
         ...
 
-    @abstractmethod
-    def apply_thresholds(self, watch_cm: float, critical_cm: float) -> None:
-        ...
-
-
 ReadingCallback = Callable[[RawReadingFrame], None]
 LifecycleCallback = Callable[[DeviceLifecycleEvent], None]
 RawLineCallback = Callable[[RawSerialLineEvent], None]

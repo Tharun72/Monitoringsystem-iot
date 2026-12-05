@@ -14,14 +14,8 @@ import { ConfirmModal } from '../components/common/ConfirmModal';
 import { useSystem } from '../context/SystemContext';
 import type { ConfigOut, PortInfo, SimulationScenario, SourceType } from '../types/api';
 
-const DEMO_TEST_CASES = [
-  { id: 1, distance: 26.4, expectedWater: 18.6, expectedStatus: 'SAFE', note: 'Normal safe' },
-  { id: 2, distance: 18.0, expectedWater: 27.0, expectedStatus: 'WATCH', note: 'WATCH boundary' },
-  { id: 3, distance: 17.0, expectedWater: 28.0, expectedStatus: 'WATCH', note: 'Normal WATCH' },
-  { id: 4, distance: 10.1, expectedWater: 34.9, expectedStatus: 'WATCH', note: 'Above CRITICAL' },
-  { id: 5, distance: 10.0, expectedWater: 35.0, expectedStatus: 'CRITICAL', note: 'CRITICAL boundary' },
-  { id: 6, distance: 9.0, expectedWater: 36.0, expectedStatus: 'CRITICAL', note: 'Normal CRITICAL' },
-];
+const DEMO_DISTANCES = [26.4, 18.0, 17.0, 10.1, 10.0, 9.0] as const;
+const ARDUINO_BAUD_RATE = 9600;
 
 const SCENARIOS: Array<{ id: SimulationScenario; label: string }> = [
   { id: 'normal_flow', label: 'Normal Flow' },
@@ -32,6 +26,22 @@ const SCENARIOS: Array<{ id: SimulationScenario; label: string }> = [
   { id: 'disconnect', label: 'Disconnect' },
 ];
 
+function classifyDemoDistance(
+  distanceCm: number,
+  config: ConfigOut | undefined,
+): 'SAFE' | 'WATCH' | 'CRITICAL' | 'UNKNOWN' {
+  if (!config) return 'UNKNOWN';
+  const isCritical = config.boundary_inclusive
+    ? distanceCm <= config.critical_cm
+    : distanceCm < config.critical_cm;
+  const isWatch = config.boundary_inclusive
+    ? distanceCm <= config.watch_cm
+    : distanceCm < config.watch_cm;
+  if (isCritical) return 'CRITICAL';
+  if (isWatch) return 'WATCH';
+  return 'SAFE';
+}
+
 export const ConfigPage: React.FC = () => {
   const { activeMode, device, simulation, switchMode, refreshAll } = useSystem();
   const [configs, setConfigs] = useState<Record<SourceType, ConfigOut> | null>(null);
@@ -40,7 +50,6 @@ export const ConfigPage: React.FC = () => {
 
   const [ports, setPorts] = useState<PortInfo[]>([]);
   const [selectedPort, setSelectedPort] = useState('');
-  const [baudRate, setBaudRate] = useState(9600);
   const [manualDist, setManualDist] = useState(26.4);
 
   const [pendingMode, setPendingMode] = useState<SourceType | null>(null);
@@ -99,9 +108,12 @@ export const ConfigPage: React.FC = () => {
     setBusy(true);
     setFeedback(null);
     try {
-      await api.connectDevice(selectedPort, baudRate);
+      await api.connectDevice(selectedPort, ARDUINO_BAUD_RATE);
       await refreshAll();
-      setFeedback({ tone: 'ok', text: `Connecting to ${selectedPort} at ${baudRate} baud...` });
+      setFeedback({
+        tone: 'ok',
+        text: `Connecting to ${selectedPort} at ${ARDUINO_BAUD_RATE} baud...`,
+      });
     } catch (err) {
       setFeedback({
         tone: 'err',
@@ -171,8 +183,46 @@ export const ConfigPage: React.FC = () => {
     }
   };
 
+  const handleSimulationAction = async (
+    action: () => Promise<unknown>,
+    successMessage: string,
+  ) => {
+    setBusy(true);
+    setFeedback(null);
+    try {
+      await action();
+      await refreshAll();
+      setFeedback({ tone: 'ok', text: successMessage });
+    } catch (err) {
+      setFeedback({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'Simulation command failed',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const targetMode: SourceType = activeMode === 'hardware' ? 'simulation' : 'hardware';
-  const previewMax = Math.max((form?.watch_cm ?? 18) * 1.8, form?.sensor_height_cm ?? 45, 30);
+  const simulationConfig = configs?.simulation;
+  const previewMax = form
+    ? Math.max(form.watch_cm * 1.8, form.sensor_height_cm ?? 0, 30)
+    : 30;
+  const demoCases = DEMO_DISTANCES.map((distance, index) => {
+    const expectedStatus = classifyDemoDistance(distance, simulationConfig);
+    const height = simulationConfig?.sensor_height_cm;
+    const expectedWater =
+      height == null ? null : Math.max(0, Math.min(height, Number((height - distance).toFixed(1))));
+    return {
+      id: index + 1,
+      distance,
+      expectedWater,
+      expectedStatus,
+      note: simulationConfig
+        ? `Current profile evaluates this as ${expectedStatus}`
+        : 'Waiting for the simulation profile',
+    };
+  });
 
   return (
     <div className="space-y-4">
@@ -247,18 +297,12 @@ export const ConfigPage: React.FC = () => {
               </select>
             </label>
 
-            <label className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
               <span className="text-[#8A9AB0]">Baud Rate</span>
-              <select
-                value={baudRate}
-                onChange={(e) => setBaudRate(Number(e.target.value))}
-                className="rounded border border-[#223044] bg-[#0B1018] px-2.5 py-2 text-[#E6EDF7]"
-              >
-                <option value={9600}>9600 (Default Arduino Nano)</option>
-                <option value={19200}>19200</option>
-                <option value={115200}>115200</option>
-              </select>
-            </label>
+              <div className="rounded border border-[#223044] bg-[#0B1018] px-2.5 py-2 font-mono text-[#E6EDF7]">
+                {ARDUINO_BAUD_RATE} (fixed by firmware)
+              </div>
+            </div>
 
             <div className="flex gap-2">
               <button
@@ -519,9 +563,10 @@ export const ConfigPage: React.FC = () => {
                 type="button"
                 disabled={activeMode !== 'simulation' || busy}
                 onClick={() =>
-                  void api
-                    .controlSimulationDemo(simulation?.demo_running ? 'stop' : 'start')
-                    .then(refreshAll)
+                  void handleSimulationAction(
+                    () => api.controlSimulationDemo(simulation?.demo_running ? 'stop' : 'start'),
+                    simulation?.demo_running ? 'Simulation demo stopped.' : 'Simulation demo started.',
+                  )
                 }
                 className="inline-flex items-center gap-1.5 rounded bg-[#38BDF8] px-3.5 py-2 font-semibold text-[#0B1018] hover:bg-[#0EA5E9] disabled:opacity-40"
               >
@@ -541,7 +586,12 @@ export const ConfigPage: React.FC = () => {
                   key={s.id}
                   type="button"
                   disabled={activeMode !== 'simulation' || busy}
-                  onClick={() => void api.setSimulationScenario(s.id).then(refreshAll)}
+                  onClick={() =>
+                    void handleSimulationAction(
+                      () => api.setSimulationScenario(s.id),
+                      `${s.label} scenario selected.`,
+                    )
+                  }
                   className={`rounded border px-2.5 py-1.5 font-medium disabled:opacity-40 ${
                     simulation?.scenario === s.id
                       ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]'
@@ -563,14 +613,17 @@ export const ConfigPage: React.FC = () => {
               <input
                 type="range"
                 min="2"
-                max="50"
+                max="400"
                 step="0.1"
                 disabled={activeMode !== 'simulation'}
                 value={manualDist}
                 onChange={(e) => {
                   const val = Number(e.target.value);
                   setManualDist(val);
-                  void api.setSimulationDistance(val).then(refreshAll);
+                  void handleSimulationAction(
+                    () => api.setSimulationDistance(val),
+                    `Simulation distance set to ${val.toFixed(1)} cm.`,
+                  );
                 }}
                 className="w-full accent-[#38BDF8]"
               />
@@ -580,10 +633,12 @@ export const ConfigPage: React.FC = () => {
           {/* 6-Case DEMO Test Matrix */}
           <div className="lg:col-span-6">
             <div className="mb-2 text-[#8A9AB0]">
-              DEMO Validation Cases (Height 45 cm, WATCH &le; 18 cm, CRITICAL &le; 10 cm):
+              {simulationConfig
+                ? `DEMO Validation Cases (Height ${simulationConfig.sensor_height_cm ?? 'unconfigured'} cm, WATCH ${simulationConfig.boundary_inclusive ? '≤' : '<'} ${simulationConfig.watch_cm} cm, CRITICAL ${simulationConfig.boundary_inclusive ? '≤' : '<'} ${simulationConfig.critical_cm} cm):`
+                : 'DEMO Validation Cases (loading simulation profile):'}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {DEMO_TEST_CASES.map((tc) => (
+              {demoCases.map((tc) => (
                 <button
                   key={tc.id}
                   type="button"
@@ -593,7 +648,8 @@ export const ConfigPage: React.FC = () => {
                 >
                   <div>
                     <div className="font-mono font-semibold text-[#E6EDF7]">
-                      #{tc.id}: {tc.distance.toFixed(1)} cm → {tc.expectedWater.toFixed(1)} cm
+                      #{tc.id}: {tc.distance.toFixed(1)} cm →{' '}
+                      {tc.expectedWater === null ? 'height unconfigured' : `${tc.expectedWater.toFixed(1)} cm`}
                     </div>
                     <div className="text-[11px] text-[#8A9AB0]">{tc.note}</div>
                   </div>
@@ -620,7 +676,9 @@ export const ConfigPage: React.FC = () => {
         title={`Switch to ${pendingMode === 'simulation' ? 'Simulation' : 'Hardware'} Mode?`}
         description={
           pendingMode === 'simulation'
-            ? 'This pauses hardware serial polling and activates the isolated simulation pipeline (45 cm height, 18 cm WATCH, 10 cm CRITICAL). Hardware thresholds remain untouched.'
+            ? simulationConfig
+              ? `This pauses hardware serial polling and activates the isolated simulation pipeline (${simulationConfig.sensor_height_cm ?? 'unconfigured'} cm height, ${simulationConfig.watch_cm} cm WATCH, ${simulationConfig.critical_cm} cm CRITICAL). Hardware thresholds remain untouched.`
+              : 'This pauses hardware serial polling and activates the isolated simulation pipeline. Hardware thresholds remain untouched.'
             : 'This stops the simulator and returns all views to real Arduino hardware telemetry.'
         }
         confirmLabel="Confirm Switch"

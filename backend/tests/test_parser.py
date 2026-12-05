@@ -50,6 +50,20 @@ def test_parse_out_of_range_reading_marked_invalid():
     assert res_high.level == "UNKNOWN"
 
 
+def test_parse_legacy_plain_text_reading():
+    res = parse_serial_line("Distance: 33.5 cm")
+    assert isinstance(res, ParsedReading)
+    assert res.valid is True
+    assert res.distance_cm == 33.5
+
+
+def test_parse_legacy_no_echo():
+    res = parse_serial_line("NO ECHO")
+    assert isinstance(res, ParsedReading)
+    assert res.valid is False
+    assert res.distance_cm is None
+
+
 def test_parse_ack_and_err():
     ack = parse_serial_line('{"type":"ack","watch_cm":15.0,"critical_cm":6.0}')
     assert isinstance(ack, ParsedAck)
@@ -66,7 +80,7 @@ def test_parse_ack_and_err():
     [
         "",
         "   ",
-        "Distance: 25.4 cm",
+        "Distance: not-a-number cm",
         '{"type":"reading","distance_cm":25.4',
         '{"type":"reading","distance_cm":"abc","level":"SAFE","valid":true,"seq":1}',
         '{"type":"reading","distance_cm":25.4,"level":"BAD","valid":true,"seq":1}',

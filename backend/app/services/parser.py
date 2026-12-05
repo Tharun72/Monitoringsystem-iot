@@ -57,10 +57,43 @@ def _parse_finite_float(value: object) -> float | None:
 
 
 def parse_serial_line(line: str) -> ParsedFrame:
-    """Parse one newline-delimited JSON frame emitted by the Arduino firmware."""
+    """Parse JSON telemetry or plain-text frames from the legacy Arduino sketch."""
     raw = line.strip()
     if not raw:
         return MalformedLine(raw=line, reason="empty_line")
+
+    if raw.upper() == "NO ECHO":
+        return ParsedReading(
+            distance_cm=None,
+            level="UNKNOWN",
+            valid=False,
+            seq=0,
+            raw=raw,
+        )
+
+    if raw.startswith("Distance:") and raw.endswith(" cm"):
+        distance_text = raw[len("Distance:"): -len(" cm")].strip()
+        try:
+            distance = _parse_finite_float(float(distance_text)) if distance_text else None
+        except ValueError:
+            distance = None
+        if distance is None:
+            return MalformedLine(raw=raw, reason="invalid_legacy_distance")
+        if distance < MIN_DISTANCE_CM or distance > MAX_DISTANCE_CM:
+            return ParsedReading(
+                distance_cm=None,
+                level="UNKNOWN",
+                valid=False,
+                seq=0,
+                raw=raw,
+            )
+        return ParsedReading(
+            distance_cm=round(distance, 2),
+            level="UNKNOWN",
+            valid=True,
+            seq=0,
+            raw=raw,
+        )
 
     if not (raw.startswith("{") and raw.endswith("}")):
         return MalformedLine(raw=raw, reason="not_json_object")

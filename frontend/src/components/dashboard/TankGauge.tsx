@@ -27,8 +27,8 @@ export const TankGauge: React.FC = () => {
   const isDegraded =
     status === 'OFFLINE' || status === 'STALE' || status === 'SENSOR_FAULT';
 
-  const watchCm = config?.watch_cm ?? 12.0;
-  const criticalCm = config?.critical_cm ?? 5.0;
+  const watchCm = config?.watch_cm;
+  const criticalCm = config?.critical_cm;
   const sensorHeight = config?.sensor_height_cm ?? null;
   const dist = reading?.distance_cm ?? null;
 
@@ -42,17 +42,21 @@ export const TankGauge: React.FC = () => {
 
   // Determine vertical water ratio [0..1] and threshold line Y positions
   let fillRatio = 0;
-  let watchLineY = tankY + tankH * 0.4;
-  let critLineY = tankY + tankH * 0.2;
+  let watchLineY: number | null = null;
+  let critLineY: number | null = null;
   let fillPercent: number | null = null;
   let waterDepthCm: number | null = null;
 
   if (sensorHeight !== null && sensorHeight > 0) {
     // Water height from bottom = sensorHeight - distance
-    const waterWatch = Math.max(0, Math.min(sensorHeight, sensorHeight - watchCm));
-    const waterCrit = Math.max(0, Math.min(sensorHeight, sensorHeight - criticalCm));
-    watchLineY = tankY + tankH * (1 - waterWatch / sensorHeight);
-    critLineY = tankY + tankH * (1 - waterCrit / sensorHeight);
+    if (watchCm !== undefined) {
+      const waterWatch = Math.max(0, Math.min(sensorHeight, sensorHeight - watchCm));
+      watchLineY = tankY + tankH * (1 - waterWatch / sensorHeight);
+    }
+    if (criticalCm !== undefined) {
+      const waterCrit = Math.max(0, Math.min(sensorHeight, sensorHeight - criticalCm));
+      critLineY = tankY + tankH * (1 - waterCrit / sensorHeight);
+    }
 
     if (dist !== null) {
       waterDepthCm = Math.max(0, Math.min(sensorHeight, sensorHeight - dist));
@@ -61,9 +65,13 @@ export const TankGauge: React.FC = () => {
     }
   } else {
     // Unconfigured height: show distance scale from top (0 cm) to maxScale cm (no % guessed)
-    const maxScale = Math.max(watchCm * 2.5, dist ?? 0, 40);
-    watchLineY = tankY + Math.min(1, watchCm / maxScale) * tankH;
-    critLineY = tankY + Math.min(1, criticalCm / maxScale) * tankH;
+    const maxScale = Math.max(watchCm ? watchCm * 2.5 : 0, dist ?? 0, 40);
+    if (watchCm !== undefined) {
+      watchLineY = tankY + Math.min(1, watchCm / maxScale) * tankH;
+    }
+    if (criticalCm !== undefined) {
+      critLineY = tankY + Math.min(1, criticalCm / maxScale) * tankH;
+    }
     if (dist !== null) {
       const clampedDist = Math.max(0, Math.min(maxScale, dist));
       fillRatio = 1 - clampedDist / maxScale;
@@ -148,45 +156,52 @@ export const TankGauge: React.FC = () => {
             </g>
           )}
 
-          {/* CRITICAL threshold line */}
-          <line
-            x1={tankX - 6}
-            y1={critLineY}
-            x2={tankX + tankW + 6}
-            y2={critLineY}
-            stroke="#EF4444"
-            strokeWidth={1.2}
-            strokeDasharray="4 3"
-          />
-          <text
-            x={tankX + tankW + 10}
-            y={critLineY + 3}
-            fill="#EF4444"
-            fontSize="9"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            CRIT {criticalCm}cm
-          </text>
+          {/* Configured threshold lines */}
+          {critLineY !== null && criticalCm !== undefined && (
+            <g>
+              <line
+                x1={tankX - 6}
+                y1={critLineY}
+                x2={tankX + tankW + 6}
+                y2={critLineY}
+                stroke="#EF4444"
+                strokeWidth={1.2}
+                strokeDasharray="4 3"
+              />
+              <text
+                x={tankX + tankW + 10}
+                y={critLineY + 3}
+                fill="#EF4444"
+                fontSize="9"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                CRIT {criticalCm}cm
+              </text>
+            </g>
+          )}
 
-          {/* WATCH threshold line */}
-          <line
-            x1={tankX - 6}
-            y1={watchLineY}
-            x2={tankX + tankW + 6}
-            y2={watchLineY}
-            stroke="#F59E0B"
-            strokeWidth={1.2}
-            strokeDasharray="4 3"
-          />
-          <text
-            x={tankX + tankW + 10}
-            y={watchLineY + 3}
-            fill="#F59E0B"
-            fontSize="9"
-            fontFamily="JetBrains Mono, monospace"
-          >
-            WATCH {watchCm}cm
-          </text>
+          {watchLineY !== null && watchCm !== undefined && (
+            <g>
+              <line
+                x1={tankX - 6}
+                y1={watchLineY}
+                x2={tankX + tankW + 6}
+                y2={watchLineY}
+                stroke="#F59E0B"
+                strokeWidth={1.2}
+                strokeDasharray="4 3"
+              />
+              <text
+                x={tankX + tankW + 10}
+                y={watchLineY + 3}
+                fill="#F59E0B"
+                fontSize="9"
+                fontFamily="JetBrains Mono, monospace"
+              >
+                WATCH {watchCm}cm
+              </text>
+            </g>
+          )}
 
           {/* Scale labels on left */}
           <text

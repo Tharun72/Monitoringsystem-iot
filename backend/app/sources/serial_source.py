@@ -120,6 +120,7 @@ class SerialSource(DataSource):
         self._status: str = "DISCONNECTED"
         self._fw_version: Optional[str] = None
         self._malformed_count: int = 0
+        self._legacy_seq: int = 0
 
         self._target_watch_cm: float = 12.0
         self._target_critical_cm: float = 5.0
@@ -441,13 +442,26 @@ class SerialSource(DataSource):
             return
 
         if isinstance(parsed, ParsedReading):
+            is_legacy_frame = line.upper() == "NO ECHO" or (
+                line.startswith("Distance:") and line.endswith(" cm")
+            )
+            if is_legacy_frame:
+                with self._lock:
+                    parsed_seq = self._legacy_seq
+                    self._legacy_seq += 1
+                    if self._fw_version is None:
+                        self._fw_version = "LEGACY_PLAIN_TEXT"
+                self._emit_lifecycle(status=self._status, error=None)
+            else:
+                parsed_seq = parsed.seq
+
             self._on_reading(
                 RawReadingFrame(
                     source="hardware",
                     distance_cm=parsed.distance_cm,
                     firmware_level=parsed.level,
                     valid=parsed.valid,
-                    seq=parsed.seq,
+                    seq=parsed_seq,
                     timestamp=now,
                     raw_line=parsed.raw,
                 )

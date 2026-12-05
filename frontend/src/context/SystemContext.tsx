@@ -119,11 +119,11 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               merged.sort(
                 (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
               );
-              const top = merged.slice(0, 12);
-              setActiveAlertCount(top.filter((a) => a.resolved_at === null).length);
-              setUnackAlertCount(top.filter((a) => !a.acknowledged).length);
-              return top;
+              return merged.slice(0, 12);
             });
+            // Counts must come from the complete source-isolated data set, not
+            // from the small recent-alerts card.
+            void refreshAll();
           }
         } else if (msg.type === 'serial_raw') {
           setSerialLines((prev) => [...prev.slice(-149), msg.data]);

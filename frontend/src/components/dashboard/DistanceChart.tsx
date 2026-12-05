@@ -95,18 +95,18 @@ export const DistanceChart: React.FC = () => {
     });
   }, [reading, activeMode, range, selectedRange.seconds]);
 
-  const watchCm = config?.watch_cm ?? 12.0;
-  const criticalCm = config?.critical_cm ?? 5.0;
+  const watchCm = config?.watch_cm;
+  const criticalCm = config?.critical_cm;
   const sensorHeight = config?.sensor_height_cm ?? null;
 
   const { points, yMax } = useMemo(() => {
     const gapThresholdMs = Math.max(
-      (config?.stale_after_s ?? 3) * 1800,
+      (config?.stale_after_s ?? 1) * 1800,
       (selectedRange.downsample ?? 1) * 3000,
     );
 
     const out: ChartPoint[] = [];
-    let maxVal = Math.max(watchCm * 2, sensorHeight ?? 0, 30);
+    let maxVal = Math.max((watchCm ?? 0) * 2, sensorHeight ?? 0, 30);
 
     for (let i = 0; i < rows.length; i++) {
       const r = rows[i];
@@ -225,23 +225,26 @@ export const DistanceChart: React.FC = () => {
                 }}
               />
 
-              {/* Shaded Threshold Bands */}
-              <ReferenceArea y1={0} y2={criticalCm} fill="#EF4444" fillOpacity={0.1} />
-              <ReferenceArea y1={criticalCm} y2={watchCm} fill="#F59E0B" fillOpacity={0.09} />
-              <ReferenceArea y1={watchCm} y2={yMax} fill="#22C55E" fillOpacity={0.05} />
+              {watchCm !== undefined && criticalCm !== undefined && (
+                <>
+                  <ReferenceArea y1={0} y2={criticalCm} fill="#EF4444" fillOpacity={0.1} />
+                  <ReferenceArea y1={criticalCm} y2={watchCm} fill="#F59E0B" fillOpacity={0.09} />
+                  <ReferenceArea y1={watchCm} y2={yMax} fill="#22C55E" fillOpacity={0.05} />
 
-              <ReferenceLine
-                y={watchCm}
-                stroke="#F59E0B"
-                strokeDasharray="4 4"
-                label={{ value: `WATCH ${watchCm}cm`, position: 'insideTopRight', fill: '#F59E0B', fontSize: 10 }}
-              />
-              <ReferenceLine
-                y={criticalCm}
-                stroke="#EF4444"
-                strokeDasharray="4 4"
-                label={{ value: `CRIT ${criticalCm}cm`, position: 'insideBottomRight', fill: '#EF4444', fontSize: 10 }}
-              />
+                  <ReferenceLine
+                    y={watchCm}
+                    stroke="#F59E0B"
+                    strokeDasharray="4 4"
+                    label={{ value: `WATCH ${watchCm}cm`, position: 'insideTopRight', fill: '#F59E0B', fontSize: 10 }}
+                  />
+                  <ReferenceLine
+                    y={criticalCm}
+                    stroke="#EF4444"
+                    strokeDasharray="4 4"
+                    label={{ value: `CRIT ${criticalCm}cm`, position: 'insideBottomRight', fill: '#EF4444', fontSize: 10 }}
+                  />
+                </>
+              )}
 
               <Area
                 type="monotone"

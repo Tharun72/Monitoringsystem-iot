@@ -65,7 +65,10 @@ class PortInfoOut(BaseModel):
 
 class DeviceConnectRequest(BaseModel):
     port: str = Field(..., min_length=1, max_length=64)
-    baud_rate: int = Field(9600, ge=1200, le=115200)
+    # The deployed Arduino firmware is intentionally fixed at 9600 baud.
+    # Keeping this constrained at the API boundary prevents a UI or client
+    # from silently breaking the physical telemetry link.
+    baud_rate: Literal[9600] = 9600
 
 
 class DeviceStatusOut(BaseModel):

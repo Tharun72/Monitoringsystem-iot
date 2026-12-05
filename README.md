@@ -56,6 +56,8 @@ flowchart LR
   ```
 Then open **http://127.0.0.1:8000** in your browser. OpenAPI docs are available at **http://127.0.0.1:8000/docs**.
 
+For production and container deployment, see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Hardware mode remains a direct-host deployment by default so the Arduino's serial port is never exposed or simulated implicitly.
+
 ## Calibration Guide
 
 1. Measure the vertical distance in centimeters from the HC-SR04 transducer face down to the dry drain floor (`sensor_height_cm`).
@@ -71,9 +73,14 @@ Then open **http://127.0.0.1:8000** in your browser. OpenAPI docs are available 
 
 ## Screenshots
 
-- Desktop (`1920x1080`): `docs/screenshots/dashboard-1920x1080.png`
-- Laptop (`1366x768`): `docs/screenshots/dashboard-1366x768.png`
-- Mobile (`390x844`): `docs/screenshots/dashboard-390x844.png`
+Working demo evidence is stored in [`docs/workingdemo`](docs/workingdemo), including hardware configuration, live monitoring, safe/critical states, alerts, analytics, and system health:
+
+- [Hardware Test Evidence](docs/HARDWARE_TEST.md#working-demo-evidence)
+- [Configuration screenshot](docs/workingdemo/drainagemonitor1pic.png)
+- [Analytics screenshot](docs/workingdemo/drainagemonitor2.png)
+- [Live monitoring screenshot](docs/workingdemo/drainagemonitor4pic.png)
+- [Dashboard screenshot](docs/workingdemo/drainagemonitor5pic.png)
+- [System health screenshot](docs/workingdemo/drainagemonitor6pic.png)
 
 ## Prototype Limitations & Safety Disclaimer
 

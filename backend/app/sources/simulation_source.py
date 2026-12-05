@@ -99,10 +99,6 @@ class SimulationSource(DataSource):
         if task is not None and not task.done():
             task.cancel()
 
-    def apply_thresholds(self, watch_cm: float, critical_cm: float) -> None:
-        # Simulation reads latest DB thresholds dynamically on every frame
-        pass
-
     def set_scenario(self, scenario: str) -> None:
         with self._lock:
             was_disconnected = self._scenario == "disconnect"
@@ -182,8 +178,6 @@ class SimulationSource(DataSource):
                 should_emit = not self._disconnected_emitted
                 self._disconnected_emitted = True
                 self._current_distance_cm = None
-                if should_emit:
-                    pass
             else:
                 should_emit = False
 

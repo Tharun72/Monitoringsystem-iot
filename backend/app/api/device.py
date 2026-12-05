@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from app.api.deps import get_container
 from app.container import AppContainer
@@ -10,6 +10,14 @@ from app.schemas import DeviceConnectRequest, DeviceStatusOut, PortInfoOut
 from app.sources.serial_source import list_serial_ports
 
 router = APIRouter(tags=["device"])
+
+
+def _require_hardware_mode(container: AppContainer) -> None:
+    if container.pipeline.active_mode != "hardware":
+        raise HTTPException(
+            status_code=409,
+            detail="Switch to hardware mode explicitly before controlling the Arduino connection.",
+        )
 
 
 @router.get("/ports", response_model=List[PortInfoOut])
@@ -25,6 +33,7 @@ def connect_device(
     req: DeviceConnectRequest,
     container: AppContainer = Depends(get_container),
 ):
+    _require_hardware_mode(container)
     with session_scope(container.session_factory) as session:
         hw_cfg = session.query(Config).filter(Config.source == "hardware").one()
         watch_cm = hw_cfg.watch_cm
@@ -41,6 +50,7 @@ def connect_device(
 
 @router.post("/device/disconnect", response_model=DeviceStatusOut)
 def disconnect_device(container: AppContainer = Depends(get_container)):
+    _require_hardware_mode(container)
     container.serial_source.stop()
     return container.pipeline.serialize_device_status("hardware")  # type: ignore[return-value]
 
